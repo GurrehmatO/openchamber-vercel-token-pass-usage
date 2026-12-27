@@ -32,10 +32,14 @@ Requirements:
 
 ### From the repository
 
-Go to **Settings → Extensions**, paste the repository URL and choose **Add**.
-On this machine it is installed from the local folder
-`C:\projects\openchamber-vercel-token-pass-usage`; on other systems use the
-Git URL of this private repository (or clone it and install the folder/zip).
+Go to **Settings → Extensions**, paste the repository URL and choose **Add**:
+
+```
+https://github.com/GurrehmatO/openchamber-vercel-token-pass-usage
+```
+
+Or clone the repository and add the folder (or a zip of it) from the same
+screen.
 
 Then approve:
 
@@ -46,11 +50,23 @@ The **Vercel Token Pass** card appears in **Settings → Usage** after the
 built-in providers. Tick its box / **Show in Work Status** to also see it in
 the side panel and the header.
 
+Tested with OpenChamber 2.12.0 on Windows 11. The service is plain Node and the
+key lookup follows XDG paths on macOS and Linux, but those platforms have not
+been tested yet.
+
 ### Key
 
 The extension finds the AI Gateway key without any extra setup when OpenCode is
-already configured for Vercel, because it reads the same key OpenCode uses. In
-order, it uses:
+already configured for Vercel, because it reads the same key OpenCode uses.
+
+OpenChamber's quota-extension credential hand-over only forwards credentials
+held in OpenCode's credential store or environment. The usual `vercel`
+provider setup keeps its key in `provider.vercel.options.apiKey` inside
+OpenCode's global `opencode.json`, so this extension declares no OpenCode
+providers and reads that key itself. It stays on the machine and is sent only
+to `ai-gateway.vercel.sh` for the usage request.
+
+In order, the extension uses:
 
 1. **Settings → Extensions → Vercel Token Pass → AI Gateway API key** — optional
    secret field; overrides everything below.
@@ -84,6 +100,21 @@ inferred from `window.limit * 5` while a 5-hour window is reported.
 Nothing is stored by the extension. It has no dependencies and no build step.
 The service runs on `127.0.0.1` with the bearer token OpenChamber assigns to
 it, and only the key is sent to `ai-gateway.vercel.sh`.
+
+## Privacy
+
+- No telemetry, analytics, or third-party requests.
+- The AI Gateway key is read from the extension setting, environment, OpenCode
+  config, or `auth.json`, whichever is found first.
+- The only network request is `GET https://ai-gateway.vercel.sh/v1/credits`
+  with that key as a bearer token.
+- No prompts, sessions, or usage history are read or stored.
+
+## Status
+
+A small community extension, not an official Vercel or OpenChamber product.
+Token Pass usage comes from Vercel's `/v1/credits` response; if Vercel changes
+that API the card reports the upstream error until the service is updated.
 
 ## Development
 
