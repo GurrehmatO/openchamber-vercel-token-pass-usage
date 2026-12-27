@@ -1,0 +1,123 @@
+# Vercel Token Pass Usage for OpenChamber
+
+Shows your Vercel Token Pass usage in OpenChamber's **Usage** page, next to the
+built-in providers:
+
+```
+Vercel Token Pass
+  Monthly                   0%   $0.01 / $5.00
+  Five-hour window          1%   $0.01 / $1.00
+```
+
+- **Monthly** — how much of the subscription's monthly allowance is used, with
+  the reset date. The amount is the Token Pass credit reported by Vercel (for
+  example `$5` on Token Pass or `$20` on Token Pass Plus), not the list-price
+  token equivalent.
+- **Five-hour window** — the rolling 5-hour limit on Token Pass (`20%` of the
+  monthly allowance), how much of that window is used and when it resets.
+  Token Pass Plus has no 5-hour window, so only the monthly row is shown.
+
+The extension registers as a usage provider (`ext-vercel-token-pass`), so the
+card works in **Settings → Usage**, the header dropdown, Work Status, and the
+agent's usage tool, and the rows follow OpenChamber's used/remaining toggle.
+
+## Install
+
+Requirements:
+
+- OpenChamber 2.6 or newer.
+- A Vercel AI Gateway API key for a team with an active Token Pass. A standard
+  or Token Pass-scoped key both work.
+
+### From the repository
+
+Go to **Settings → Extensions**, paste the repository URL and choose **Add**.
+On this machine it is installed from the local folder
+`C:\projects\openchamber-vercel-token-pass-usage`; on other systems use the
+Git URL of this private repository (or clone it and install the folder/zip).
+
+Then approve:
+
+- the local **service** (the small usage reader),
+- the **usage provider** `ext-vercel-token-pass`.
+
+The **Vercel Token Pass** card appears in **Settings → Usage** after the
+built-in providers. Tick its box / **Show in Work Status** to also see it in
+the side panel and the header.
+
+### Key
+
+The extension finds the AI Gateway key without any extra setup when OpenCode is
+already configured for Vercel, because it reads the same key OpenCode uses. In
+order, it uses:
+
+1. **Settings → Extensions → Vercel Token Pass → AI Gateway API key** — optional
+   secret field; overrides everything below.
+2. `VERCEL_TOKEN_PASS_API_KEY`, `AI_GATEWAY_API_KEY`, or
+   `VERCEL_AI_GATEWAY_API_KEY` in the service environment (normally not set
+   for an extension service).
+3. `provider.vercel.options.apiKey` (or the newer
+   `providers.vercel.settings.apiKey`) in OpenCode's global
+   `~/.config/opencode/opencode.json` or `opencode.jsonc`. `{env:NAME}` and
+   `{file:PATH}` references are resolved.
+4. A `vercel` entry in OpenCode's `auth.json`.
+
+If none is found, the card explains that no key was found. A key with no active
+Token Pass, a refused key, or a Vercel outage is shown as an error on the card.
+
+## How it works
+
+On each usage refresh OpenChamber starts the extension's local Node service
+(`service/main.js`) and posts one `usage.read` call to it. The service reads:
+
+```
+GET https://ai-gateway.vercel.sh/v1/credits
+Authorization: Bearer <AI Gateway API key>
+```
+
+and maps `token_pass.granted`, `token_pass.remaining`, `token_pass.resets_at`
+and `token_pass.window` (`limit`, `used`, `resets_at`) to the monthly and
+5-hour windows. If an older response omits `granted`, the monthly allowance is
+inferred from `window.limit * 5` while a 5-hour window is reported.
+
+Nothing is stored by the extension. It has no dependencies and no build step.
+The service runs on `127.0.0.1` with the bearer token OpenChamber assigns to
+it, and only the key is sent to `ai-gateway.vercel.sh`.
+
+## Development
+
+```bash
+node test/smoke.mjs
+# or
+npm test
+```
+
+The tests start the service with a fake Vercel credits API and a fake
+OpenChamber settings callback, and cover:
+
+- healthy Token Pass and Token Pass Plus responses,
+- keys from `opencode.json`, `opencode.jsonc`, `{env:...}`, `auth.json`, and
+  the extension setting override,
+- missing key, no active pass, a refused key and an upstream error,
+- malformed requests and the `/health` endpoint.
+
+## Files
+
+| Path | Purpose |
+| --- | --- |
+| `package.json` | OpenChamber manifest (`contributes.service`, `quota`, `settings`) |
+| `service/main.js` | Dependency-free usage service (`POST /quota`, `GET /health`) |
+| `assets/icon.svg` | Card icon |
+| `test/smoke.mjs` | End-to-end smoke tests with a fake upstream |
+
+## Notes
+
+- Not affiliated with Vercel or OpenChamber. Vercel, Vercel AI Gateway and
+  Token Pass are trademarks of Vercel, Inc.
+- Replace the upstream URL only for tests through
+  `OPENCHAMBER_VERCEL_CREDITS_URL`; production always uses
+  `https://ai-gateway.vercel.sh/v1/credits`.
+
+## License
+
+MIT
