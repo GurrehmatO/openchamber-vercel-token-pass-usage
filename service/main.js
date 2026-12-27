@@ -296,18 +296,10 @@ const toUsage = (body) => {
   const windows = {};
 
   if (granted !== null && granted > 0) {
-    const monthly = {
+    windows.monthly = {
       usedPercent: remaining === null ? null : clampPercent(((granted - remaining) / granted) * 100),
       resetAt: resetsAt,
     };
-    if (remaining !== null) {
-      monthly.value = {
-        kind: 'spend',
-        spent: Math.max(0, granted - remaining),
-        limit: granted,
-      };
-    }
-    windows.monthly = monthly;
   } else if (remaining !== null) {
     windows.credits = {
       usedPercent: null,
@@ -321,11 +313,6 @@ const toUsage = (body) => {
       usedPercent: clampPercent((windowUsed / windowLimit) * 100),
       windowSeconds: FIVE_HOURS,
       resetAt: toEpoch(window.resets_at),
-      value: {
-        kind: 'spend',
-        spent: windowUsed,
-        limit: windowLimit,
-      },
     };
   }
 

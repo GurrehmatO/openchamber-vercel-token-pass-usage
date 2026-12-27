@@ -237,14 +237,14 @@ test('reads Token Pass usage with the key from opencode.json', async () => {
   assert.ok(monthly);
   assert.ok(Math.abs(monthly.usedPercent - ((5 - 4.989972461) / 5) * 100) < 1e-9);
   assert.equal(monthly.resetAt, Date.parse('2027-01-26T08:00:00.000Z'));
-  assert.deepEqual(monthly.value, { kind: 'spend', spent: 5 - 4.989972461, limit: 5 });
+  assert.equal(monthly.value, undefined);
 
   const fiveHour = data.usage.windows['5h'];
   assert.ok(fiveHour);
   assert.ok(Math.abs(fiveHour.usedPercent - 0.0064195638 * 100) < 1e-9);
   assert.equal(fiveHour.windowSeconds, 5 * 3600);
   assert.equal(fiveHour.resetAt, Date.parse('2026-12-27T13:02:45.887Z'));
-  assert.deepEqual(fiveHour.value, { kind: 'spend', spent: 0.0064195638, limit: 1 });
+  assert.equal(fiveHour.value, undefined);
 });
 
 test('parses opencode.jsonc with comments and trailing commas', async () => {
@@ -299,7 +299,7 @@ test('Token Pass Plus has only the monthly window', async () => {
   assert.equal(data.planLabel, 'Token Pass Plus');
   assert.deepEqual(Object.keys(data.usage.windows), ['monthly']);
   assert.equal(data.usage.windows.monthly.usedPercent, 37.5);
-  assert.deepEqual(data.usage.windows.monthly.value, { kind: 'spend', spent: 7.5, limit: 20 });
+  assert.equal(data.usage.windows.monthly.value, undefined);
 });
 
 test('infers granted from the 5-hour window when the API omits it', async () => {
@@ -308,9 +308,10 @@ test('infers granted from the 5-hour window when the API omits it', async () => 
   const data = await readUsage();
   assert.equal(data.ok, true);
   assert.equal(data.planLabel, 'Token Pass');
-  assert.deepEqual(data.usage.windows.monthly.value, { kind: 'spend', spent: 1, limit: 5 });
   assert.equal(data.usage.windows.monthly.usedPercent, 20);
+  assert.equal(data.usage.windows.monthly.value, undefined);
   assert.equal(data.usage.windows['5h'].usedPercent, 50);
+  assert.equal(data.usage.windows['5h'].value, undefined);
 });
 
 test('missing key is reported as not configured', async () => {

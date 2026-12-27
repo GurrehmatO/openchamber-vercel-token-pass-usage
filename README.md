@@ -5,17 +5,18 @@ built-in providers:
 
 ```
 Vercel Token Pass
-  Monthly                   0%   $0.01 / $5.00
-  Five-hour window          1%   $0.01 / $1.00
+  Monthly                   1%
+  Five-hour window          2%
 ```
 
-- **Monthly** — how much of the subscription's monthly allowance is used, with
-  the reset date. The amount is the Token Pass credit reported by Vercel (for
+- **Monthly** — the percentage of the subscription's monthly allowance used,
+  with the reset date. Vercel reports the allowance as Token Pass credit (for
   example `$5` on Token Pass or `$20` on Token Pass Plus), not the list-price
-  token equivalent.
+  token equivalent; the extension turns `remaining / granted` into a
+  percentage so the card reads like the built-in usage rows.
 - **Five-hour window** — the rolling 5-hour limit on Token Pass (`20%` of the
-  monthly allowance), how much of that window is used and when it resets.
-  Token Pass Plus has no 5-hour window, so only the monthly row is shown.
+  monthly allowance) as a percentage, with when it resets. Token Pass Plus has
+  no 5-hour window, so only the monthly row is shown.
 
 The extension registers as a usage provider (`ext-vercel-token-pass`), so the
 card works in **Settings → Usage**, the header dropdown, Work Status, and the
