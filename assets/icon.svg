@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <!-- A plain triangle mark. OpenChamber draws an extension's SVG as a mask in
+       the text colour, so only the silhouette shows. -->
+  <g fill="#0E1225">
+    <path d="M200 56 344 312H56L200 56Z"/>
+  </g>
+</svg>

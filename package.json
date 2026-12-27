@@ -1,0 +1,56 @@
+{
+  "name": "openchamber-vercel-token-pass-usage",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Vercel Token Pass usage in OpenChamber's Usage page.",
+  "type": "module",
+  "keywords": [
+    "openchamber",
+    "extension",
+    "vercel",
+    "token-pass",
+    "ai-gateway",
+    "usage"
+  ],
+  "openchamber": {
+    "apiVersion": 1,
+    "engines": {
+      "openchamber": ">=2.6.0"
+    },
+    "contributes": {
+      "panel": {
+        "id": "vercel-token-pass",
+        "name": "Vercel Token Pass",
+        "icon": "assets/icon.svg"
+      },
+      "settings": [
+        {
+          "title": "Vercel Token Pass",
+          "fields": [
+            {
+              "id": "api-key",
+              "label": "AI Gateway API key",
+              "type": "text",
+              "secret": true,
+              "description": "Optional. Used for GET https://ai-gateway.vercel.sh/v1/credits. When empty, the extension falls back to provider.vercel.options.apiKey in OpenCode's opencode.json, then to a vercel entry in auth.json."
+            }
+          ]
+        }
+      ],
+      "service": {
+        "entry": "service/main.js",
+        "runtime": "host",
+        "provides": [
+          "quota"
+        ]
+      },
+      "quota": {
+        "providers": []
+      }
+    }
+  },
+  "scripts": {
+    "test": "node test/smoke.mjs"
+  }
+}
