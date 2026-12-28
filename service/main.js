@@ -1,4 +1,6 @@
 import http from 'node:http';
+import https from 'node:https';
+import tls from 'node:tls';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -276,6 +278,82 @@ const resolveKey = async () => (
   ?? (await keyFromAuthStore())
 );
 
+// ---- TLS: extra root CAs ---------------------------------------------------
+//
+// OpenChamber spawns guest services with a cleaned environment, which drops
+// NODE_EXTRA_CA_CERTS. Behind a TLS-inspecting proxy (e.g. Zscaler) the
+// credits request then fails certificate verification even though the same
+// request works in a normal shell. Load extra root CAs — from
+// NODE_EXTRA_CA_CERTS when present, else the certs OpenChamber itself keeps
+// in <config>/openchamber/certs — and add them to the default roots, so the
+// intercepted chain verifies without trusting anything else.
+
+const extraCaFiles = async () => {
+  const fromEnv = nonEmpty(process.env.NODE_EXTRA_CA_CERTS);
+  if (fromEnv) return [fromEnv];
+
+  const configHome = nonEmpty(process.env.XDG_CONFIG_HOME) ?? path.join(os.homedir(), '.config');
+  const certsDir = path.join(configHome, 'openchamber', 'certs');
+  try {
+    const entries = await fs.readdir(certsDir, { withFileTypes: true });
+    return entries
+      .filter((entry) => entry.isFile() && /\.(pem|crt)$/i.test(entry.name))
+      .map((entry) => path.join(certsDir, entry.name))
+      .sort();
+  } catch {
+    return [];
+  }
+};
+
+const loadExtraCas = async () => {
+  const cas = [];
+  for (const file of await extraCaFiles()) {
+    try {
+      const pem = await fs.readFile(file, 'utf8');
+      if (pem.includes('BEGIN CERTIFICATE')) cas.push(pem);
+    } catch {
+      // Ignore an unreadable CA file; the default roots still apply.
+    }
+  }
+  return cas;
+};
+
+const fetchCredits = (key, extraCas) => new Promise((resolve, reject) => {
+  const url = new URL(CREDITS_URL);
+  const transport = url.protocol === 'https:' ? https : http;
+  const options = {
+    method: 'GET',
+    headers: { authorization: `Bearer ${key}`, accept: 'application/json' },
+  };
+  if (url.protocol === 'https:' && extraCas.length > 0) {
+    options.ca = [...tls.rootCertificates, ...extraCas];
+  }
+  const req = transport.request(url, options, (res) => {
+    const chunks = [];
+    res.on('data', (chunk) => chunks.push(chunk));
+    res.on('end', () => resolve({
+      status: res.statusCode ?? 0,
+      body: Buffer.concat(chunks).toString('utf8'),
+    }));
+    res.on('error', reject);
+  });
+  req.setTimeout(15_000, () => req.destroy(new Error('request timed out after 15s')));
+  req.on('error', reject);
+  req.end();
+});
+
+// `fetch failed` alone (undici) hides the real reason in error.cause; TLS
+// errors from https.request carry code/message on the error itself. Surface
+// whichever is present so a failure is diagnosable from the card.
+const describeError = (error) => {
+  if (!(error instanceof Error)) return String(error);
+  const code = error.cause?.code ?? error.code;
+  const causeMessage = error.cause?.message;
+  const suffix = code ? ` [${code}]` : '';
+  const detail = causeMessage && causeMessage !== error.message ? `: ${causeMessage}` : '';
+  return `${error.message}${suffix}${detail}`;
+};
+
 // ---- usage -----------------------------------------------------------------
 
 const toUsage = (body) => {
@@ -341,27 +419,23 @@ const readUsage = async () => {
     );
   }
 
-  let response;
+  let credits;
   try {
-    response = await fetch(CREDITS_URL, {
-      headers: { authorization: `Bearer ${key}`, accept: 'application/json' },
-      signal: AbortSignal.timeout(15_000),
-    });
+    credits = await fetchCredits(key, await loadExtraCas());
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    return failure(`Vercel AI Gateway did not answer at ${CREDITS_URL}: ${reason}`);
+    return failure(`Vercel AI Gateway did not answer at ${CREDITS_URL}: ${describeError(error)}`);
   }
 
-  if (response.status === 401 || response.status === 403) {
+  if (credits.status === 401 || credits.status === 403) {
     return failure('Vercel AI Gateway refused the API key. Update it in Settings -> Extensions -> Vercel Token Pass or in OpenCode.');
   }
-  if (!response.ok) {
-    return failure(`Vercel AI Gateway answered ${response.status}.`);
+  if (credits.status < 200 || credits.status >= 300) {
+    return failure(`Vercel AI Gateway answered ${credits.status}.`);
   }
 
   let body;
   try {
-    body = await response.json();
+    body = JSON.parse(credits.body);
   } catch {
     return failure('Vercel AI Gateway answered with something other than JSON.');
   }
